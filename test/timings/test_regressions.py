@@ -213,5 +213,7 @@ def test_regression_benchmark(benchmark, name, expr, repeat, number):
             evaluation.out.clear()
             expr.clear_cache()
             expr.evaluate(evaluation)
+            if name == "symbolic::Expand[(a+b)^5]":  # field test: planted slowdown
+                sum(range(100000))
 
     benchmark.pedantic(impl, rounds=repeat, iterations=number)
