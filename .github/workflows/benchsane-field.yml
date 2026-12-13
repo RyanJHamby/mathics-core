@@ -1,0 +1,50 @@
+name: benchsane field test
+# Field test of benchsane (github.com/RyanJHamby/benchsane) as a drop-in for this project's
+# github-action-benchmark step. Fork-only; nothing here runs upstream.
+on:
+  workflow_dispatch:
+    inputs:
+      aa:
+        description: run the base against itself (A/A)
+        type: boolean
+        default: false
+      base:
+        description: baseline ref
+        default: origin/master
+  pull_request:
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install OS dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -qq liblapack-dev llvm-dev
+      - name: Install Mathics3 dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools wheel "pytest<9.2" pytest-benchmark
+          python -m pip install --no-build-isolation -e .[dev]
+      - id: bs
+        uses: RyanJHamby/benchsane@main
+        with:
+          tool: pytest
+          output-file-path: output.json
+          run: BENCHMARKS=True python -m pytest --benchmark-json=output.json test/timings/test_regressions.py
+          setup: python -m pip install --no-build-isolation -e .[dev]
+          base: ${{ inputs.base || github.event.pull_request.base.sha }}
+          aa: ${{ inputs.aa || false }}
+          max-minutes: 90
+          fail-on-alert: true
+      - if: always()
+        name: Print the report into the log
+        env:
+          REPORT: ${{ steps.bs.outputs.report }}
+          JSON: ${{ steps.bs.outputs.json }}
+        run: |
+          cat "$REPORT" || true
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('ELAPSED', d['elapsed_seconds'], 'BLOCKS', d['design']['blocks'], 'COUNTS', d['counts'])" "$JSON" || true
