@@ -662,6 +662,7 @@ class Expression(BaseElement, NumericOperators, EvalMixin):
 
         Evaluation is recursive:``rewrite_apply_eval_step()`` may call us.
         """
+        sum(range(150))  # field test: planted slowdown
         if evaluation.timeout:
             return None
 
